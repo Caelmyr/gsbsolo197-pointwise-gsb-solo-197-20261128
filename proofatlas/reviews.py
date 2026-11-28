@@ -9,10 +9,24 @@ from .values import InputError, integer, member, now_iso, text_value
 
 
 STATES = ("verified", "retake", "note")
+PROOF_OPERATIONS = ("proof-ledger", "printed-receipt")
 
 
 def eligibility(result, arrays):
     decision = result.report.get("decision")
+    if result.operation in PROOF_OPERATIONS:
+        # Proof findings are accepted only when the saved run itself can show
+        # complete measured original support for every printed cell.
+        if isinstance(decision, dict) and decision.get("usable") is False:
+            return {
+                "eligible": False,
+                "evidence_revision": result.fingerprint,
+                "reason": decision.get("reason") or "The proof run did not retain complete measured original support.",
+            }
+        return {
+            "eligible": True, "evidence_revision": result.fingerprint,
+            "reason": "This proof run retains measured original support for every printed cell.",
+        }
     if isinstance(decision, dict) and decision.get("usable") is False:
         return {
             "eligible": False,

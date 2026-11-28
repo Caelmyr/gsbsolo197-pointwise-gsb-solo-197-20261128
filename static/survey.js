@@ -385,7 +385,7 @@ function useSavedOriginal(params) {
       || source.measurement.orientation !== current.measurement.orientation) {
     throw new Error("Choose a repeat on the same detector grid, pixel spacing and orientation.");
   }
-  params[config.parameter] = guide;
+  params[config.parameter] = {...guide, cell_evidence:item.report.cell_evidence};
   return source.id;
 }
 
@@ -553,6 +553,7 @@ async function showFinding(id) {
   element("table-choice").replaceChildren(...data.tables.map(table => option(table,itemLabel(table))));
   element("eligible").textContent = data.review.eligibility.reason;
   element("verify-result").disabled = !data.review.eligibility.eligible;
+  element("reload-ledger").hidden = data.operation !== "proof-ledger" || !data.report.guidance;
   element("status-history").replaceChildren(...data.review.history.map(row => make("p",row.status + " · " + row.reviewer + " · " + longDate(row.recorded_at) + (row.note ? " · " + row.note : ""))));
   metrics(element("saved-stats"), data.report.statistics);
   reportData(element("saved-data"), data.report);
@@ -580,6 +581,31 @@ async function review(status) {
   await listFindings();
   await showFinding(data.id);
   notice("Inspection decision saved.");
+}
+function reloadLedger() {
+  const data = state.active;
+  const guide = data?.report?.guidance;
+  if (data?.operation !== "proof-ledger" || !guide) return;
+  element("operation").value = "proof-ledger";
+  updateFields();
+  const [left,top,right,bottom] = guide.bounds_xyxy;
+  const advanced = {
+    points:[[left,top],[right,bottom]],
+    source_row:guide.source_row,
+    first_stage:guide.first_stage,
+    second_stage:guide.second_stage,
+    native_detail:guide.native_detail,
+    receipt_sites:guide.receipt_sites,
+  };
+  element("advanced").value = JSON.stringify(advanced,null,2);
+  const fields = {worksheet_label:guide.worksheet_label, proof_mode:guide.proof_mode};
+  for (const [key,value] of Object.entries(fields)) {
+    const input = document.querySelector(`[data-parameter="${key}"]`);
+    if (input) input.value = value;
+  }
+  resetMarks();
+  showTab("measure");
+  notice("Saved sampling geometry and original positions reloaded into the ledger.");
 }
 async function saveBundle() {
   if (!state.survey) return;
@@ -630,6 +656,7 @@ for (const button of document.querySelectorAll("[data-close]")) button.addEventL
 click("preview",() => measure(false));
 click("save",() => measure(true));
 click("retake-result",() => review("retake"));
+click("reload-ledger",reloadLedger);
 click("reproduce-result",async () => {
   if (!state.active) return;
   const data = await fetchJSON(resURL(state.active.id,"reproduce"),json({}));

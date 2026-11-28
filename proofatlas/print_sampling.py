@@ -60,6 +60,44 @@ def linear_codes(samples,locations):
     return np.column_stack([np.interp(locations,coordinates,samples[:,c]) for c in range(3)])
 
 
+def interp_weights(location,count):
+    """Bracketing indices and linear interpolation weights at one grid coordinate."""
+    if count==1:
+        return (0,0,0.0,0.0)
+    position=min(max(float(location),0.0),count-1)
+    low=int(np.floor(position))
+    high=min(low+1,count-1)
+    upper=position-low
+    return low,high,1.0-upper,upper
+
+
+def overview_sources(first,second,measured):
+    """Original columns that still carry non-zero weight after both linear passes."""
+    cells=[]
+    for cell,grid_coordinate in enumerate(second,1):
+        stage_a,stage_b,wa,wb=interp_weights(grid_coordinate,len(first))
+        combined={}
+        for stage_index,stage_weight in ((stage_a,wa),(stage_b,wb)):
+            if stage_weight<=0.0:
+                continue
+            low,high,wl,wh=interp_weights(first[stage_index],len(measured))
+            for original_column,original_weight in ((low,wl),(high,wh)):
+                weight=stage_weight*original_weight
+                if weight<=0.0:
+                    continue
+                combined[original_column]=combined.get(original_column,0.0)+weight
+        sources=[]
+        for original_column in sorted(combined):
+            sources.append({
+                "original_x":int(original_column),
+                "weight":rounded(combined[original_column],6),
+                "measured":bool(measured[original_column]),
+            })
+        cells.append({"cell":cell,"sources":sources,
+                      "fully_original_supported":all(item["measured"] for item in sources)})
+    return cells
+
+
 def registered_sites(frame,bounds,raw):
     left,top,right,bottom=bounds
     width=right-left
@@ -68,7 +106,7 @@ def registered_sites(frame,bounds,raw):
     values=np.rint(image_points(raw or defaults,frame.shape,"Printed proof receipt cells",2,2)).astype(int)
     if len({tuple(p) for p in values})!=2 or any(not(left<=x<=right and top<=y<=bottom) for x,y in values):
         raise InputError("Use two distinct native proof receipt cells inside the scope.")
-    return values.tolist()
+    return [[int(x),int(y)] for x,y in values]
 
 
 def geometry(bounds,options):
@@ -88,7 +126,37 @@ def geometry(bounds,options):
             for v in sequence(options.get("native_detail") or [start,start+1],"Two native detail columns",2,2)]
     if len(set(native))!=2:
         raise InputError("Use separate original detail columns.")
-    return row,first,second,native
+    return row,[float(v) for v in first],[float(v) for v in second],[int(v) for v in native]
+
+def overview_cells(ledger,sites):
+    cells=[]
+    for record,(x,y) in zip(ledger,sites,strict=True):
+        cells.append({
+            "cell":record["cell"],"site_x":x,"site_y":y,
+            "two_pass_sources":record["sources"],
+            "fully_original_supported":record["fully_original_supported"],
+        })
+    return cells
+
+
+def native_cells(frame,light,detail,sites):
+    """The native archive reads each cell straight from its original position."""
+    cells=[]
+    for cell,(x,(_,y)) in enumerate(zip(detail,sites,strict=True),1):
+        reading=native_pixel(frame,light,x,y)
+        cells.append({
+            "cell":cell,"site_x":x,"site_y":y,
+            "original_x":x,"original_y":y,"original_code":reading["rgb"],
+            "linear_light":reading["linear_light"],"measured":reading["original"],
+            "fully_original_supported":reading["original"],
+        })
+    return cells
+
+
+def cell_selection(plane,cells,sites):
+    for record,(x,y) in zip(cells,sites,strict=True):
+        if record["fully_original_supported"]:
+            plane[y,x]=True
 
 
 def sample_ledger(frame,options):
@@ -105,22 +173,49 @@ def sample_ledger(frame,options):
     centers=np.interp(second,np.arange(len(first)),first).tolist()
     records=[native_pixel(frame,light,x,row) for x in detail]
     preview=overview if mode=="overview" else frame.rgb[row,detail]
+    row_support=measured[row]
+    source_ledger=overview_sources(first,second,row_support)
+    if mode=="overview":
+        cells=overview_cells(source_ledger,destinations)
+        ledger_legend="Two-pass overview: a cell is originally supported only when every non-zero-weight original source is measured."
+    else:
+        cells=native_cells(frame,light,detail,destinations)
+        ledger_legend="Native detail archive: each cell is read directly from its own original detector position and code."
+    supported_cells=sum(1 for item in cells if item["fully_original_supported"])
+    fully_supported=supported_cells==len(cells)
+    decision={
+        "usable":fully_supported,
+        "supported_cells":supported_cells,"print_cells":len(cells),
+        "reason":("Every printed cell retains measured original support through the adopted sampling."
+                  if fully_supported else
+                  "At least one cell draws on an unmeasured original source, so this run cannot verify the full printed quantity."),
+    }
     marked=np.zeros(frame.shape,dtype=bool)
-    for x in sorted(set(detail+[round(v) for v in centers])):
-        marked[row,x]=measured[row,x]
+    cell_selection(marked,cells,destinations)
     return {
         "title":"Print sampling ledger","annotation":outline,
         "statistics":{**coverage(scope,measured),"print_cells":len(destinations),
+                      "fully_supported_cells":supported_cells,
                       "preview_mean_code":rounded(np.mean(preview),8)},
         "ordinary_sampling":{"intermediate_rgb":middle.tolist(),"overview_preview_rgb":overview.tolist(),
                              "composed_original_centers":centers,"native_detail":records,
                              "selected_preview_rgb":preview.tolist()},
+        "cell_evidence":cells,
+        "decision":decision,
         "guidance":{"worksheet_label":label,"proof_mode":mode,"bounds_xyxy":bounds,"grid":list(frame.shape),
                     "orientation":frame.metadata.orientation,"source_scale_mm":frame.metadata.mm_per_pixel,
                     "source_row":row,"first_stage":first,"second_stage":second,"native_detail":detail,
                     "receipt_sites":destinations},
-        "legend":"Shows the ordinary two-pass numeric preview and the fixed original detail strip.",
+        "legend":ledger_legend,
     }, {"main":np.where(measured,light,np.nan),"support":measured,"selection":marked,"uncertain":scope&~measured}
+
+
+def archived_cell(guide,cell):
+    cells=(guide or {}).get("cell_evidence")
+    if not cells:
+        return None
+    match=next((entry for entry in cells if entry.get("cell")==cell),None)
+    return match if isinstance(match,dict) else None
 
 
 def printed_proof(frame,options):
@@ -138,15 +233,42 @@ def printed_proof(frame,options):
     for index,(x,y) in enumerate(sites,1):
         proof=native_pixel(frame,light,x,y)
         preview=frame.rgb[y,x].astype(int).tolist()
-        cells.append({"cell":index,**proof,"printed_rgb":preview})
-        marked[y,x]=proof["original"]
+        archived=archived_cell(guide,index)
+        archive_supported=bool(archived and archived.get("fully_original_supported")) if archived else False
+        cell={
+            "cell":index,**proof,"printed_rgb":preview,
+            "archived_proof_mode":guide.get("proof_mode") if guide else None,
+            "archived_fully_supported":archive_supported,
+            "archived_sources":archived.get("two_pass_sources") if archived else None,
+            "archived_original_position":([archived.get("original_x"),archived.get("original_y")]
+                                          if archived and "original_x" in archived else None),
+            "archived_original_code":archived.get("original_code") if archived else None,
+        }
+        # Actual printed support and the saved original claim are checked independently;
+        # equal printed codes never substitute for measured original evidence.
+        cell["fully_original_supported"]=bool(proof["original"]) and archive_supported
+        cells.append(cell)
+        marked[y,x]=cell["fully_original_supported"]
     known=[v["linear_light"] for v in cells if v["original"]]
+    supported=sum(1 for v in cells if v["fully_original_supported"])
+    has_guide=bool(guide)
+    fully_supported=has_guide and supported==len(cells)
+    if not has_guide:
+        reason="Open the actually saved sample proof to import its original support claim."
+    elif fully_supported:
+        reason="Each printed cell is measured here and traces to fully measured original sources in the saved archive."
+    else:
+        reason="A printed cell is unmeasured here or its saved archive lacks complete original support; matching codes alone do not prove the original site."
+    decision={"usable":fully_supported,"supported_cells":supported,"print_cells":len(cells),
+              "archive_attached":has_guide,"reason":reason}
     return {
         "title":"Printed proof receipt","annotation":outline,"native_printed_cells":cells,
         "statistics":{**coverage(scope,measured),"printed_cells":len(cells),
                      "claimed_print_cells":len(known),"actual_claimed_light":rounded(np.mean(known),8) if known else None,
+                     "fully_supported_cells":supported,
                      "printed_mean_code":rounded(np.mean([v["printed_rgb"] for v in cells]),8)},
-        "legend":"Separately reads the returned printed pixels and the original evidence claim attached to each.",
+        "decision":decision,
+        "legend":"Separately reads the returned printed pixels and the original evidence claim attached to each; numeric equality never stands in for measured support.",
     }, {"main":np.where(measured,light,np.nan),"support":measured,"selection":marked,"uncertain":scope&~measured}
 
 
