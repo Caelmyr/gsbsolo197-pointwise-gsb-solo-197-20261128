@@ -1,0 +1,80 @@
+{
+  "record": "Proof stock cube box sample",
+  "sheet_grid": {
+    "origin_center_xy": [14, 12],
+    "pitch_px": 12,
+    "cell_size_px": 12,
+    "cells": {
+      "H": {"grid": [1, 0], "center_xy": [26, 12]},
+      "E": {"grid": [0, 1], "center_xy": [14, 24]},
+      "I": {"grid": [1, 1], "center_xy": [26, 24]},
+      "F": {"grid": [2, 1], "center_xy": [38, 24]},
+      "A": {"grid": [0, 2], "center_xy": [14, 36]},
+      "B": {"grid": [1, 2], "center_xy": [26, 36]},
+      "C": {"grid": [2, 2], "center_xy": [38, 36]},
+      "D": {"grid": [3, 2], "center_xy": [50, 36]},
+      "G": {"grid": [1, 3], "center_xy": [26, 48]}
+    }
+  },
+  "simulator_validation": {
+    "fixed_orientation_cube_nets": 64,
+    "free_cube_nets": 11,
+    "matches_classical_eleven_nets": true
+  },
+  "feasible_sheet_nets": [
+    {"cut": ["A", "B", "C", "D", "E", "G"], "fold": {"A": "Left", "B": "Front", "C": "Right", "D": "Back", "E": "Up", "G": "Down"}, "full_panorama_ring": true, "stamps_kept": ["E"]},
+    {"cut": ["A", "B", "C", "D", "F", "G"], "fold": {"A": "Left", "B": "Front", "C": "Right", "D": "Back", "F": "Up", "G": "Down"}, "full_panorama_ring": true, "stamps_kept": ["F"]},
+    {"cut": ["A", "B", "C", "D", "G", "I"], "fold": {"A": "Left", "B": "Front", "C": "Right", "D": "Back", "G": "Down", "I": "Up"}, "full_panorama_ring": true, "stamps_kept": []},
+    {"cut": ["A", "B", "C", "G", "H", "I"], "fold": {"A": "Left", "B": "Front", "C": "Right", "G": "Down", "H": "Back", "I": "Up"}, "full_panorama_ring": false, "stamps_kept": []},
+    {"cut": ["A", "B", "F", "G", "H", "I"], "fold": {"A": "Left", "B": "Front", "F": "Right", "G": "Down", "H": "Back", "I": "Up"}, "full_panorama_ring": false, "stamps_kept": ["F"]},
+    {"cut": ["B", "C", "D", "E", "G", "I"], "fold": {"B": "Front", "C": "Right", "D": "Back", "E": "Left", "G": "Down", "I": "Up"}, "full_panorama_ring": false, "stamps_kept": ["E"]},
+    {"cut": ["B", "C", "E", "G", "H", "I"], "fold": {"B": "Front", "C": "Right", "E": "Left", "G": "Down", "H": "Back", "I": "Up"}, "full_panorama_ring": false, "stamps_kept": ["E"]},
+    {"cut": ["B", "E", "F", "G", "H", "I"], "fold": {"B": "Front", "E": "Left", "F": "Right", "G": "Down", "H": "Back", "I": "Up"}, "full_panorama_ring": false, "stamps_kept": ["E", "F"]},
+    {"cut": ["C", "D", "E", "F", "H", "I"], "fold": {"C": "Front", "D": "Right", "E": "Down", "F": "Up", "H": "Back", "I": "Left"}, "full_panorama_ring": false, "stamps_kept": ["E", "F"]}
+  ],
+  "mutual_exclusion": {
+    "set_ABCDEF_fold": {"A": "Left", "B": "Front", "C": "Right", "D": "Back", "E": "Up", "F": "Up"},
+    "collision": ["E", "F"],
+    "collision_face": "Up",
+    "reason": "E and F are adjacent on the same side of the four-bar ABCD; both fold onto the top face, so one face would be doubly occupied."
+  },
+  "selected_box": {
+    "cut_cells": ["A", "B", "C", "D", "E", "G"],
+    "uncut_cells": ["H", "I", "F"],
+    "fold_edges_kept": [["E", "A"], ["A", "B"], ["B", "C"], ["C", "D"], ["B", "G"]],
+    "fold_edges_count": 5,
+    "is_tree_single_outer_contour": true,
+    "fold_face": {"A": "Left", "B": "Front", "C": "Right", "D": "Back", "E": "Up", "G": "Down"},
+    "side_wall_cycle_front_right_back_left": ["B", "C", "D", "A"],
+    "panorama_cycle_original_order": ["A", "B", "C", "D"],
+    "panorama_preserved_fully": true,
+    "stamps": {"kept": ["E"], "dropped": ["F"], "kept_face": "Up"},
+    "cell_pixel_bounds_xyxy": {
+      "E": [8, 18, 19, 29], "A": [8, 30, 19, 41], "B": [20, 30, 31, 41],
+      "C": [32, 30, 43, 41], "D": [44, 30, 55, 41], "G": [20, 42, 31, 53]
+    }
+  },
+  "card_verification": {
+    "tool": "Proof stock repeat",
+    "photos": [
+      {"point_xy": [20, 24], "grid": [0, 1], "source_cell": "E", "slot": "row1_top"},
+      {"point_xy": [42, 24], "grid": [2, 1], "source_cell": "F", "slot": "row1_front"},
+      {"point_xy": [64, 24], "grid": [4, 1], "source_cell": null, "slot": "row1_right", "note": "empty column, no sheet cell"},
+      {"point_xy": [20, 42], "grid": [0, 2], "source_cell": "A", "slot": "row2_top"},
+      {"point_xy": [42, 42], "grid": [2, 2], "source_cell": "C", "slot": "row2_right_turned_front"},
+      {"point_xy": [64, 42], "grid": [4, 2], "source_cell": null, "slot": "row2_back", "note": "empty column, no sheet cell"}
+    ],
+    "yaw_rotation_self_consistent": true,
+    "yaw_face_cycle": {"Front": "Right", "Right": "Back", "Back": "Left", "Left": "Front", "Up": "Up", "Down": "Down"},
+    "conflicts": [
+      "Top face must be one piece under yaw, but row1 top is E and row2 top is A (distinct cells); no feasible net satisfies both.",
+      "Row1 front requires F on the Front face; no feasible net ever places F on Front.",
+      "Two x=64 points map to empty grid column 4 which contains no printed cell (retained original gaps)."
+    ],
+    "conflicts_use_only_photographed_cells": true,
+    "verdict": "reject_mismatch",
+    "not_merely_unproven": true,
+    "color_independent": true,
+    "original_gaps_preserved": [[64, 24], [64, 42]]
+  }
+}
