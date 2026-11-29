@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import colour, colour_change, cover, contours, inlets, lineaments, print_sampling, proof_stock, mosaic, patch_grid, native_check, objects, optical_quality, quality, reflectance, registration, render, routes, scale, texture, transects
+from . import colour, colour_change, cover, contours, inlets, lineaments, print_sampling, proof_stock, mosaic, patch_grid, native_check, objects, optical_quality, overprint, quality, reflectance, registration, render, routes, scale, texture, transects
 from .store import hash_data, json_text
 from .values import InputError, mapping, record_id, sequence
 
@@ -37,6 +37,18 @@ TOOLS = OrderedDict([
                                    {}, "selection", "original support")),
     ("proof-row", Operation("Native proof row", "Proof samples", 1, 1, "line", print_sampling.native_proof_row,
                              {}, "selection", "detector code")),
+    ("label-original", Operation("Barcode label original reading", "Proof samples", 1, 1, "none", overprint.original_reading,
+                                  {"sample_row":8,"sample_col":8,"ruler_row":12,"ruler_wrap_row":13,"ruler_col":39,"ruler_split":60,"green_row":25,
+                                   "oldprint_row":10,"oldprint_col":21,"print_row":16,"print_col":30,
+                                   "left_margin":10,"min_right_margin":10}, None, "ticket")),
+    ("label-plate", Operation("Barcode overprint plate", "Proof samples", 1, 1, "none", overprint.plate_layout,
+                               {"sample_row":8,"sample_col":8,"ruler_row":12,"ruler_wrap_row":13,"ruler_col":39,"ruler_split":60,"green_row":25,
+                                "oldprint_row":10,"oldprint_col":21,"print_row":16,"print_col":30,
+                                "left_margin":10,"min_right_margin":10}, "selection", "modules")),
+    ("label-receipt", Operation("Barcode overprint receipt verdict", "Proof samples", 1, 1, "none", overprint.printed_reading,
+                                 {"sample_row":8,"sample_col":8,"ruler_row":12,"ruler_wrap_row":13,"ruler_col":39,"ruler_split":60,"green_row":25,
+                                  "oldprint_row":10,"oldprint_col":21,"print_row":16,"print_col":30,
+                                  "left_margin":10,"min_right_margin":10}, "selection", "verdict")),
     ("paper-spots", Operation("Native proof stock marks", "Proof stock", 1, 1, "polygon", proof_stock.paper_spots,
                                {"dark_floor":.23,"minimum_pixels":6}, "selection", "linear light")),
     ("paper-ledger", Operation("Proof stock ledger", "Proof stock", 1, 1, "line", proof_stock.paper_ledger,
