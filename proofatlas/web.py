@@ -6,6 +6,7 @@ import os
 import json
 import re
 
+import numpy as np
 from flask import Flask, g, jsonify, make_response, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
 
@@ -24,6 +25,7 @@ from .reviews import change_status, review_directory
 from .spot_sheet import contact_sheet, replay_spots
 from .store import BrokenEvidence, MissingRecord, StaleRecord, WorkspaceStore
 from .values import InputError, boolean, integer, mapping, sequence, text_value
+from .wordmark import open_order, specimen_photo, verify_order
 
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -101,6 +103,10 @@ def create_app(data_root=None):
     @app.get("/")
     def index():
         return app.send_static_file("index.html")
+
+    @app.get("/wordmark")
+    def wordmark_station():
+        return app.send_static_file("wordmark.html")
 
     @app.get("/health")
     def health():
@@ -343,6 +349,68 @@ def create_app(data_root=None):
         spots = store.spot_readings(capture_id)
         return jsonify(replay_spots(store.load_frame(capture), spots))
 
+    def _wordmark_photo():
+        upload = field("photo", "a registered wordmark photograph", required=True)
+        data = upload.read(18 * 1024**2 + 1)
+        if not data or len(data) > 18 * 1024**2:
+            raise InputError("Choose a nonempty photograph of at most 18 MiB.")
+        try:
+            from PIL import Image
+            with Image.open(BytesIO(data)) as image:
+                if image.format not in {"PNG", "TIFF", "JPEG", "WEBP"}:
+                    raise InputError("Choose a PNG, TIFF, JPEG or WebP registered photograph.")
+                rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
+        except InputError:
+            raise
+        except (OSError, ValueError) as exc:
+            raise InputError("The wordmark photograph cannot be decoded.") from exc
+        if rgb.ndim != 3 or rgb.shape[2] != 3:
+            raise InputError("The photograph must decode to a three-channel colour image.")
+        return rgb
+
+    @app.get("/api/wordmark/specimen.png")
+    def wordmark_specimen():
+        from PIL import Image
+        buffer = BytesIO()
+        Image.fromarray(specimen_photo()).save(buffer, format="PNG")
+        buffer.seek(0)
+        return send_file(buffer, mimetype="image/png", as_attachment=True,
+                         download_name="wordmark-specimen.png")
+
+    @app.post("/api/wordmark/open")
+    def wordmark_open():
+        rgb = _wordmark_photo()
+        options = {}
+        raw_limit = request.form.get("match_limit")
+        if raw_limit:
+            options["match_limit"] = raw_limit
+        for plate, default in (("light", "8,8,36,34"), ("heavy", "52,8,36,34")):
+            raw_grid = request.form.get(f"{plate}_grid", default)
+            try:
+                options[f"{plate}_grid"] = tuple(int(part) for part in raw_grid.split(","))
+            except ValueError as exc:
+                raise InputError(f"The {plate} grid must be left,top,width,height in pixels.") from exc
+        svg, order, _ = open_order(rgb, options)
+        return jsonify({
+            "svg": svg.decode("utf-8"),
+            "svg_filename": order["svg"]["filename"],
+            "svg_sha256": order["svg"]["sha256"],
+            "order": order,
+        })
+
+    @app.post("/api/wordmark/verify")
+    def wordmark_verify():
+        svg_upload = field("svg", "a returned wordmark SVG", required=True)
+        order_upload = field("order", "the original wordmark order sheet JSON", required=True)
+        svg_bytes = svg_upload.read(4 * 1024**2 + 1)
+        if not svg_bytes or len(svg_bytes) > 4 * 1024**2:
+            raise InputError("Choose a nonempty wordmark SVG of at most 4 MiB.")
+        try:
+            order = json.loads(order_upload.read(2 * 1024**2 + 1).decode("utf-8"))
+        except (UnicodeError, json.JSONDecodeError) as exc:
+            raise InputError("The original order sheet is not valid JSON.") from exc
+        steps = integer(request.form.get("steps", 48), "Verification sampling steps", 8, 192)
+        return jsonify(verify_order(svg_bytes, order, steps=steps))
 
     return app
 

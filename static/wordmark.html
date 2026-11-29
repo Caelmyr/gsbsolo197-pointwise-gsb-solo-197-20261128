@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>ProofAtlas · Animated wordmark proofing station</title>
+  <link rel="stylesheet" href="/assets/survey.css">
+  <script src="/assets/wordmark.js" defer></script>
+  <style>
+    .station { max-width: 1080px; margin: 0 auto; padding: 26px; }
+    .station-head { margin-bottom: 20px; }
+    .station-head p { color: var(--soft); margin-top: 6px; max-width: 760px; }
+    .station-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .card { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+    .card h2 { margin-bottom: 4px; }
+    .card .hint { color: var(--soft); font-size: 12px; margin-bottom: 14px; }
+    .card label { display: block; margin-bottom: 12px; }
+    .card input[type=file] { padding: 6px; }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .report { margin-top: 14px; border-radius: 6px; padding: 12px; font-size: 13px; white-space: pre-wrap; }
+    .report.ok { background: #e3eed9; border: 1px solid #9db884; }
+    .report.bad { background: #f3ddd8; border: 1px solid #c98c7f; }
+    .report.info { background: var(--foam); border: 1px solid var(--line); }
+    .downloads { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    .downloads a, .downloads button { padding: 8px 12px; }
+    .preview { margin-top: 14px; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+    .preview svg { width: 100%; height: auto; display: block; }
+    table.pairs { border-collapse: collapse; width: 100%; font-size: 12px; margin-top: 10px; }
+    table.pairs th, table.pairs td { border: 1px solid var(--line); padding: 4px 7px; text-align: left; }
+    table.pairs th { background: var(--foam); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 650; }
+    .badge.ok { background: #9db884; color: #20301a; }
+    .badge.bad { background: #c98c7f; color: #44201a; }
+    @media (max-width: 860px) { .station-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="/"><span class="logo" aria-hidden="true"></span>ProofAtlas</a>
+    <div class="mast-actions"><a href="/" style="color:#fff9e7">Back to inspection workbench</a></div>
+  </header>
+  <main class="station">
+    <div class="station-head">
+      <h1>Animated wordmark proofing station</h1>
+      <p>Open an order from a registered photograph carrying the light and heavy 36×34 original plates,
+        or reopen a returned SVG against the original order sheet. Outer and eye contours stay single
+        simple closed lines; the white eye stays strictly inside the outer ring for the whole journey.</p>
+      <p><a href="/api/wordmark/specimen.png">Download a procedural specimen photograph</a> for a bench self-check.</p>
+    </div>
+
+    <div class="station-grid">
+      <section class="card">
+        <h2>Open a wordmark order</h2>
+        <p class="hint">Reads the eight red outer and eight blue eye corners of each plate, pairs light to
+          heavy in original contour order, and emits one even-odd SVG with linear d interpolation.</p>
+        <form id="open-form">
+          <label>Registered photograph (PNG/TIFF/JPEG/WebP)
+            <input type="file" name="photo" accept=".png,.tif,.tiff,.jpg,.jpeg,.webp" required>
+          </label>
+          <label>Corner pairing limit (local px)
+            <input type="number" name="match_limit" value="12" min="0.1" max="60" step="0.5">
+          </label>
+          <div class="row">
+            <label style="flex:1">Light grid (left,top,w,h)<input type="text" name="light_grid" value="8,8,36,34"></label>
+            <label style="flex:1">Heavy grid (left,top,w,h)<input type="text" name="heavy_grid" value="52,8,36,34"></label>
+          </div>
+          <button class="primary" type="submit">Open order</button>
+        </form>
+        <div id="open-report" class="report info" hidden></div>
+        <div class="downloads" id="open-downloads" hidden></div>
+        <div class="preview" id="svg-preview" hidden></div>
+        <div id="pair-tables"></div>
+      </section>
+
+      <section class="card">
+        <h2>Reopen and verify a returned SVG</h2>
+        <p class="hint">The machine accepts a changed start point and added shaping keyframes, provided the
+          end shapes, signed corner correspondence and the throughout-inside eye still hold. A failure names
+          the actual progress where it first occurs.</p>
+        <form id="verify-form">
+          <label>Returned wordmark SVG
+            <input type="file" name="svg" accept=".svg,image/svg+xml" required>
+          </label>
+          <label>Original order sheet (JSON)
+            <input type="file" name="order" accept=".json,application/json" required>
+          </label>
+          <label>Sampling steps per segment
+            <input type="number" name="steps" value="48" min="8" max="192">
+          </label>
+          <button class="primary" type="submit">Verify against order</button>
+        </form>
+        <div id="verify-report" class="report info" hidden></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
