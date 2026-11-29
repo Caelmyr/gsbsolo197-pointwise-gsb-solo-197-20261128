@@ -124,3 +124,7 @@ dialog label{display:block;margin:9px 0}
 #control-patches{margin:9px 0;display:grid;gap:7px}
 .control-patch-fields{display:grid;gap:5px;grid-template-columns:1fr;min-width:0}
 .control-patch-fields > :is(button,select,input){width:100%}
+[class^="decision-"]{padding:9px 11px;border-radius:4px;font-weight:650;border:1px solid}
+.decision-accept{background:#e3f1dc;border-color:#7ba35f;color:#33531f}
+.decision-reject{background:#f7e0da;border-color:#c07a60;color:#7c3320}
+.decision-retake{background:#fbf0d2;border-color:#c9a85a;color:#7a5c17}
