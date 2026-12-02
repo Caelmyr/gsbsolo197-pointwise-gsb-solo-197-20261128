@@ -10,6 +10,7 @@ from flask import Flask, g, jsonify, make_response, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from .archive import create_exchange, public_check, verify_exchange
+from .conductive_demo import DIAL_LABEL, DIAL_SOURCE, dial_frames
 from .demo import TRAINING_LABEL, TRAINING_SOURCE, survey_frames
 from .export import capture_uploads, encoded_csv, fields_for, graphic, grid_csv
 from .frame import Scene, from_upload
@@ -68,6 +69,7 @@ def create_app(data_root=None):
     app.config["MAX_FORM_MEMORY_SIZE"] = 600 * 1024
     app.config["MAX_FORM_PARTS"] = 30
     store = WorkspaceStore(data_root or os.getenv("PROOFATLAS_DATA", "data"))
+    app.store = store
 
     @app.after_request
     def shape_response(response):
@@ -123,6 +125,13 @@ def create_app(data_root=None):
     def demo():
         workspace = store.create_demo(TRAINING_SOURCE, TRAINING_LABEL, "Procedural aperture portraits and actual balance-proof witness photographs", survey_frames())
         return jsonify(workspace)
+
+    @app.post("/api/workspaces/conductive-demo")
+    def conductive_demo():
+        workspace = store.create_demo(
+            DIAL_SOURCE, DIAL_LABEL, "One shared conductive band, one shared source and reprint receipt dials", dial_frames()
+        )
+        return jsonify(workspace), 201
 
     @app.get("/api/workspaces/<workspace_id>")
     def workspace_read(workspace_id):

@@ -290,6 +290,8 @@ function updateFields() {
     "proof-row":"Mark both ends of a native proof row.",
     "paper-ledger":"Mark two corners of the original coating patch.",
     "paper-repeat":"Choose a saved paper patch or mark another area.",
+    "conductive-plan":"Point at the open, read head and probe pointers; the engraved scale and label colours are read natively.",
+    "conductive-verify":"Re-point the three pointers on the new dial and choose the saved conductive plan.",
   }[operation()] || instructions[tool.drawing];
   element("parameter-fields").replaceChildren(...Object.entries(tool.defaults).map(([field, value]) => configureField(field,value)));
   element("advanced").value = "";
@@ -304,6 +306,17 @@ function updateFields() {
     "proof-row":{points:[[116,161],[355,161]],row:161},
     "paper-ledger":{points:[[286,67],[398,97]]},
     "paper-repeat":{points:[[286,67],[398,97]]},
+    "conductive-plan":{
+      mark_row:14,
+      mark_columns:{zero:18,half:118,one:218},
+      needle_rows:{open:30,reader:46,probe:62},
+      label_points:{strip:[28,80],load:[236,80]},
+      pointer_columns:{open:218,reader:112,probe:146},
+      mark_cue:18, commitment:"reader", print_width:0.93,
+    },
+    "conductive-verify":{
+      pointer_columns:{open:218,reader:151,probe:178}, mark_cue:18, verify_label_delta:14,
+    },
   };
   element("advanced").placeholder = JSON.stringify(examples[operation()] || {});
   configureControlPatches(state.current?.measurement.synthetic && examples[operation()]);
@@ -355,6 +368,8 @@ const savedInput = {
     readout:guide => guide.worksheet_label + " · " + guide.proof_mode},
   "paper-repeat": {source:"paper-ledger", parameter:"paper_finding", label:"Saved proof stock",
     readout:guide => guide.bounds_xyxy.join(", ")},
+  "conductive-verify": {source:"conductive-plan", parameter:"conductive_finding", label:"Saved conductive plan",
+    readout:guide => (guide.commitment || "plan") + " · " + guide.print_width_mm + " mm"},
 };
 
 function updateSavedOriginalField() {
@@ -621,6 +636,13 @@ click("open-demo",async () => {
   await listSurveys();
   await loadSurvey(survey.id);
   notice("Demo strip ready.");
+});
+click("open-conductive-demo",async () => {
+  notice("Opening the conductive strip station…");
+  const survey = await fetchJSON("/api/workspaces/conductive-demo",json({}));
+  await listSurveys();
+  await loadSurvey(survey.id);
+  notice("Conductive strip dials ready.");
 });
 click("new-survey",() => element("survey-dialog").showModal());
 click("upload-capture",() => element("upload-dialog").showModal());

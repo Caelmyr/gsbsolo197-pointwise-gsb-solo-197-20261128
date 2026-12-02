@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import colour, colour_change, cover, contours, inlets, lineaments, print_sampling, proof_stock, mosaic, patch_grid, native_check, objects, optical_quality, quality, reflectance, registration, render, routes, scale, texture, transects
+from . import colour, colour_change, conductive, cover, contours, inlets, lineaments, print_sampling, proof_stock, mosaic, patch_grid, native_check, objects, optical_quality, quality, reflectance, registration, render, routes, scale, texture, transects
 from .store import hash_data, json_text
 from .values import InputError, mapping, record_id, sequence
 
@@ -49,6 +49,10 @@ TOOLS = OrderedDict([
                                {"cell_px":14}, "selection", "Lab lightness")),
     ("paper-change", Operation("Paired proof stock change", "Proof stock", 2, 2, "polygon", proof_stock.paper_change,
                                 {"paper_change_limit":.09}, "selection", "linear light difference")),
+    ("conductive-plan", Operation("Conductive strip station plan", "Conductive strip", 1, 1, "none", conductive.conductive_plan,
+                                   {"commitment":"reader","print_width":0.93,"mark_cue":18.0}, "selection", "volts")),
+    ("conductive-verify", Operation("Conductive strip receipt verify", "Conductive strip", 1, 1, "none", conductive.conductive_verify,
+                                     {"mark_cue":18.0,"verify_label_delta":14.0}, "selection", "volts")),
     ("transect", Operation("Cross-boundary profile", "Inspection scan", 1, 1, "line", transects.transect,
                           {"spacing_mm": .012, "half_width_mm": .024, "blue_trace_threshold": .02, "min_change": .019}, "edge", "relative cue")),
     ("boundary-compare", Operation("Compare boundary transects", "Inspection scan", 2, 2, "line", transects.boundary_difference,
